@@ -10,6 +10,48 @@ import html
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
+from core.db import data_path
+
+TELEGRAM_URL = "https://t.me/ceoAlphaProgrammer"
+
+
+def _first_launch():
+    """True only the very first time the dashboard is opened.
+
+    Tracked by the flag file data/.welcomed (data/ is gitignored, so
+    every fresh install gets exactly one welcome). The flag is created
+    the moment the welcome page is served, so the Telegram channel
+    auto-opens once and never again.
+    """
+    flag = data_path(".welcomed")
+    if flag.exists():
+        return False
+    try:
+        flag.write_text("welcomed\n", encoding="utf-8")
+    except Exception:
+        pass
+    return True
+
+
+def welcome_page():
+    body = (
+        "<div class='card' style='text-align:center;padding:32px 16px'>"
+        "<h2 style='font-size:24px'>🧰 Welcome to All In One!</h2>"
+        "<p>Created by <b>Louris</b></p>"
+        "<p>The Alpha Programmer Telegram channel is opening in a new "
+        "tab — join it for new tools and updates. 📢</p>"
+        f"<p><a class='btn primary' href='{TELEGRAM_URL}' "
+        "target='_blank' rel='noopener'>📢 Open Alpha Programmer — "
+        "Telegram Channel</a></p>"
+        "<p><a class='btn' href='/'>➡️ Continue to All In One</a></p>"
+        "<p style='color:#94a3b8;font-size:13px'>This welcome shows "
+        "only once. The channel button stays in the header "
+        "forever.</p></div>"
+        f"<script>window.open('{TELEGRAM_URL}', '_blank');"
+        "setTimeout(function(){ window.location.href = '/'; }, 5000);"
+        "</script>")
+    return layout("Welcome", body)
+
 CSS = """
 * { box-sizing: border-box; }
 body { font-family: system-ui, sans-serif; margin: 0; background: #0f172a;
@@ -46,6 +88,10 @@ def layout(title, body):
             f"initial-scale=1'><title>{html.escape(title)} — All In One"
             f"</title><style>{CSS}</style></head><body>"
             f"<header><h1>🧰 All In One</h1>"
+            f"<p>Created by Louris &nbsp;·&nbsp; "
+            f"<a href='https://t.me/ceoAlphaProgrammer' "
+            f"style='color:#7dd3fc'>📢 Alpha Programmer — Telegram "
+            f"Channel</a></p>"
             f"<p><a href='/' style='color:#7dd3fc'>← All tools</a></p>"
             f"</header><main>{body}</main></body></html>")
 
@@ -97,7 +143,10 @@ def make_handler(modules):
         def do_GET(self):
             path = urlparse(self.path).path
             if path == "/":
-                self._send(home_page(modules))
+                if _first_launch():
+                    self._send(welcome_page())
+                else:
+                    self._send(home_page(modules))
                 return
             parts = path.strip("/").split("/")
             if len(parts) == 2 and parts[0] == "module":
